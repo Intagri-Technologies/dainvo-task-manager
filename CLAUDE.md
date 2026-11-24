@@ -35,3 +35,7 @@ Preserve worktree locks and working files when moving a worktree, and keep
 existing path references working. An "ahead" count against an old upstream is
 not evidence that work is missing from the default branch.
 <!-- END managed-git-policy -->
+
+## Builds and releases
+
+For build workflow changes, dispatch, retries and release verification, follow the [Woodpecker build skill](.agents/skills/woodpecker-builds/SKILL.md).
