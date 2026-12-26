@@ -1,18 +1,5 @@
 # Dainvo Task Manager
 
-## Project notes
-
-On Obsidian desktop, **Settings → Dainvo Task Manager → Project notes**
-selects the vault-relative Projects directory used by a locally paired Dainvo
-desktop app. The folder defaults to `Projects` and is created lazily when the
-first Project note is added. Project note files and Markdown content stay in
-the vault and are not included in Dainvo mobile task sync.
-
-After updating the plugin, confirm that **Desktop pairing** still shows
-**Connected**. If an older installation shows **Not connected**, pair that
-vault once more; the next snapshot immediately sends the selected Projects
-folder to Dainvo desktop without changing any note files.
-
 Bring your Obsidian checkbox tasks into Dainvo without changing how you write
 notes. Keep using normal Markdown tasks in Obsidian, then view and update them
 from Dainvo mobile or Dainvo desktop.
@@ -55,6 +42,19 @@ previous vault.
 
 Obsidian needs to be running to send new changes and apply updates from Dainvo.
 Changes made offline will sync after your devices reconnect.
+
+## Project notes
+
+On Obsidian desktop, **Settings → Dainvo Task Manager → Project notes**
+selects the vault-relative Projects directory used by a locally paired Dainvo
+desktop app. The folder defaults to `Projects` and is created lazily when the
+first Project note is added. Project note files and Markdown content stay in
+the vault and are not included in Dainvo mobile task sync.
+
+After updating the plugin, confirm that **Desktop pairing** still shows
+**Connected**. If an older installation shows **Not connected**, pair that
+vault once more; the next snapshot immediately sends the selected Projects
+folder to Dainvo desktop without changing any note files.
 
 ## Desktop task write recovery
 
@@ -147,9 +147,9 @@ The plugin can contact these destinations:
   the plugin exchanges its sign-in token (sent in a header) for a one-time,
   30-second connection ticket, then keeps one WebSocket open. It receives only
   "something changed" notices for mobile sync, with no task content, so the
-  plugin syncs when a phone queues a change instead of checking every
-  30 seconds. If the connection is unavailable, the plugin keeps checking
-  every 30 seconds as before.
+  plugin syncs when a phone queues a change. With a healthy connection,
+  it also checks every six hours. If the connection drops, it checks every
+  30 seconds. Temporary failures keep their own retry schedule.
 - `https://dainvo.com/pricing` only when you select **View plans**.
 - The user-configured Dainvo desktop bridge, normally
   `http://127.0.0.1:58234` through `http://127.0.0.1:58238`.
@@ -213,7 +213,6 @@ secret storage coalesce within the plugin runtime; retryable failures preserve
 the stored session. Source Markdown and device bridge tokens are unchanged by
 cloud sign-out. The protocol remains Supabase's documented
 [authorization-code and refresh flow](https://supabase.com/docs/guides/auth/oauth-server/oauth-flows).
-
 
 ### Durable desktop write receipts
 
