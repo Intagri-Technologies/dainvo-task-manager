@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""List or dispatch Forgejo Actions workflows using the Mac's Git credentials."""
+import argparse
+import base64
+import json
+import subprocess
+import sys
+from urllib.error import HTTPError
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+
+HOST = "git.intagri.io"
+ORG = "intagri-technologies"
+parser = argparse.ArgumentParser(description=__doc__)
+sub = parser.add_subparsers(dest="command", required=True)
+for command in ("workflows", "runs", "run"):
+    command_parser = sub.add_parser(command)
+    command_parser.add_argument("repo")
+    if command == "run":
+        command_parser.add_argument("workflow")
+        command_parser.add_argument("--ref", default="main")
+        command_parser.add_argument("--input", action="append", default=[], metavar="NAME=VALUE")
+    elif command == "workflows":
+        command_parser.add_argument("--ref", default="main")
+args = parser.parse_args()
+if "/" in args.repo or args.repo in ("", ".", ".."):
+    parser.error("Supply a repository name within intagri-technologies")
+cred = subprocess.check_output(["git", "credential", "fill"], input=f"protocol=https\nhost={HOST}\n\n", text=True)
+fields = dict(line.split("=", 1) for line in cred.splitlines() if "=" in line)
+token = base64.b64encode((fields["username"] + ":" + fields["password"]).encode()).decode()
+base = f"https://{HOST}/api/v1/repos/{ORG}/{quote(args.repo, safe='')}/"
+def api(path, payload=None):
+    request = Request(base + path, data=None if payload is None else json.dumps(payload).encode(),
+                      headers={"Authorization": "Basic " + token, "Content-Type": "application/json"})
+    try:
+        with urlopen(request, timeout=30) as response:
+            body = response.read()
+            return json.loads(body) if body else {}
+    except HTTPError as error:
+        sys.exit(f"Forgejo returned HTTP {error.code} for {path.split('?')[0]}")
+if args.command == "runs":
+    for run in api("actions/runs?limit=10")["workflow_runs"][:10]:
+        print(run["status"], run["workflow_id"], run["html_url"])
+elif args.command == "workflows":
+    for entry in api("contents/.forgejo/workflows?ref=" + quote(args.ref, safe="")):
+        if entry["name"].endswith((".yaml", ".yml")):
+            print(entry["name"])
+else:
+    inputs = {}
+    for item in args.input:
+        key, separator, value = item.partition("=")
+        if not key or not separator:
+            parser.error("Expected --input NAME=VALUE")
+        inputs[key] = value
+    workflow = args.workflow if args.workflow.endswith((".yml", ".yaml")) else args.workflow + ".yml"
+    run = api("actions/workflows/" + quote(workflow, safe="") + "/dispatches",
+              {"ref": args.ref, "inputs": inputs, "return_run_info": True})
+    page = f"https://{HOST}/{ORG}/{args.repo}/actions"
+    print(f"{page}/runs/{run['run_number']}" if run.get("run_number") else page)

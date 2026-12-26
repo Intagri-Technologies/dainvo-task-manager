@@ -38,4 +38,4 @@ not evidence that work is missing from the default branch.
 
 ## Builds and releases
 
-For build workflow changes, dispatch, retries and release verification, follow the [Woodpecker build skill](.agents/skills/woodpecker-builds/SKILL.md).
+For build workflow changes, dispatch, retries and release verification, follow the [Forgejo build skill](.agents/skills/forgejo-builds/SKILL.md).

@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "'/Users/lcrh/Projects/Dainvo Project/dainvo-task-manager/.codex/hooks/block-dangerous-git.sh'"
+            "command": "'/Users/lcrh/Projects/Dainvo Project/Dainvo Add-ons/dainvo-task-manager/.codex/hooks/block-dangerous-git.sh'"
           }
         ]
       }

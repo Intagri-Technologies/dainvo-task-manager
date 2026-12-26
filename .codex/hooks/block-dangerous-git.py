@@ -69,6 +69,23 @@ def inspect(command: str, cwd: str) -> str | None:
             candidates = [remote, "refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master"]
             return next((ref for ref in candidates if ref and git("rev-parse", "--verify", ref).returncode == 0), None)
 
+        def default_refs():
+            # A stale mirror remote must not hide work that the local default
+            # branch or another remote's default branch already contains.
+            names = {default_ref() or ""}
+            names.update(git("for-each-ref", "--format=%(refname)", "refs/heads/main", "refs/heads/master", "refs/remotes/*/main", "refs/remotes/*/master").stdout.split())
+            return [ref for ref in sorted(names) if ref and git("rev-parse", "--verify", ref).returncode == 0]
+
+        def merged(ref):
+            for default in default_refs():
+                if git("merge-base", "--is-ancestor", ref, default).returncode == 0:
+                    return True
+                # Every commit already landed under another hash (cherry-pick or rebase).
+                cherry = git("cherry", default, ref)
+                if cherry.returncode == 0 and not any(line.startswith("+") for line in cherry.stdout.splitlines()):
+                    return True
+            return False
+
         def protected(name):
             default = default_ref()
             return name in {"main", "master"} or (default and name == default.removeprefix("refs/remotes/origin/").removeprefix("refs/heads/"))
@@ -100,12 +117,12 @@ def inspect(command: str, cwd: str) -> str | None:
         if sub == "restore" and "." in args and ("--staged" not in args or "--worktree" in args):
             return "git restore . discards working files."
         if sub == "branch":
-            if any(a in {"-D", "-M", "-C", "-f", "--force"} for a in args):
-                return "Force branch deletion, rename, copy, and replacement are blocked."
-            if any(a in {"-d", "--delete"} for a in args):
+            # -D is allowed only for branches whose work is already merged (checked below).
+            if any(a in {"-M", "-C", "-f", "--force"} for a in args):
+                return "Force branch rename, copy, and replacement are blocked."
+            if any(a in {"-d", "-D", "--delete"} for a in args):
                 names = [a for a in args if not a.startswith("-")]
-                default = default_ref()
-                if not names or default is None:
+                if not names or not default_refs():
                     return "Cannot verify deletion against the repository's default branch."
                 worktrees = git("worktree", "list", "--porcelain").stdout.splitlines()
                 for name in names:
@@ -114,7 +131,7 @@ def inspect(command: str, cwd: str) -> str | None:
                     ref = "refs/heads/" + name
                     if "branch " + ref in worktrees:
                         return "A worktree still uses this branch. Preserve it until the worktree is retired."
-                    if git("merge-base", "--is-ancestor", ref, default).returncode != 0:
+                    if not merged(ref):
                         return "This branch has work outside the default branch. Rename it instead of deleting it."
                 continue
             if any(a in {"-m", "--move", "-c", "--copy"} for a in args):
